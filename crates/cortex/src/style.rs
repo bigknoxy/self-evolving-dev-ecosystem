@@ -390,8 +390,15 @@ mod tests {
         feedback.extend((0..5).map(|i| fb(Verdict::Accepted, &format!("b{}", i), "s2")));
 
         let profile = build_profile(&feedback, &HashMap::new(), &HashMap::new(), &HashMap::new());
-        assert!((profile.accept_rate_overall - 1.0).abs() < 1e-6, "rate={}", profile.accept_rate_overall);
-        assert!(profile.accept_rate_overall <= 1.0, "rate must not exceed 1.0");
+        assert!(
+            (profile.accept_rate_overall - 1.0).abs() < 1e-6,
+            "rate={}",
+            profile.accept_rate_overall
+        );
+        assert!(
+            profile.accept_rate_overall <= 1.0,
+            "rate must not exceed 1.0"
+        );
     }
 
     #[test]
@@ -403,6 +410,10 @@ mod tests {
         ];
         let profile = build_profile(&feedback, &HashMap::new(), &HashMap::new(), &HashMap::new());
         let expected = 2.0f32 / 3.0;
-        assert!((profile.accept_rate_overall - expected).abs() < 1e-5, "rate={}", profile.accept_rate_overall);
+        assert!(
+            (profile.accept_rate_overall - expected).abs() < 1e-5,
+            "rate={}",
+            profile.accept_rate_overall
+        );
     }
 }
