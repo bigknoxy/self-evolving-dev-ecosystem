@@ -7,7 +7,7 @@
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use anyhow::{Context, Result};
 use chrono::Utc;
@@ -20,7 +20,30 @@ use organism_protocol::{EventContext, FileEvent, FileEventType, OrganismEvent};
 use crate::daemon::DaemonState;
 use crate::event_bus::EventBus;
 
+/// A (path, kind) pair is emitted only once it has been quiet for this long.
 const DEBOUNCE_WINDOW_MS: u64 = 200;
+/// How often pending entries are checked for quiescence.
+const DEBOUNCE_POLL_MS: u64 = 50;
+
+/// Remove and return every pending key whose most recent event is at least
+/// `window` old as of `now`. Trailing-edge debounce: a key that keeps
+/// receiving events keeps being deferred, so a burst of writes yields a single
+/// emission regardless of where it falls relative to any timer tick.
+fn drain_quiet(
+    pending: &mut HashMap<(String, FileEventType), Instant>,
+    now: Instant,
+    window: Duration,
+) -> Vec<(String, FileEventType)> {
+    let ready: Vec<_> = pending
+        .iter()
+        .filter(|(_, last)| now.saturating_duration_since(**last) >= window)
+        .map(|(k, _)| k.clone())
+        .collect();
+    for k in &ready {
+        pending.remove(k);
+    }
+    ready
+}
 
 /// Returns true if any component of `path` *relative to* `root` is
 /// `target`, `.git`, or a dotfile/dotdir. Components in/above the root
@@ -94,9 +117,10 @@ pub async fn watch(
         }
     });
 
-    // Debounce buffer keyed by (path, kind).
-    let mut pending: HashMap<(String, FileEventType), ()> = HashMap::new();
-    let mut tick = tokio::time::interval(Duration::from_millis(DEBOUNCE_WINDOW_MS));
+    // Debounce buffer keyed by (path, kind), valued by time of last event.
+    let mut pending: HashMap<(String, FileEventType), Instant> = HashMap::new();
+    let window = Duration::from_millis(DEBOUNCE_WINDOW_MS);
+    let mut tick = tokio::time::interval(Duration::from_millis(DEBOUNCE_POLL_MS));
     tick.tick().await; // skip immediate first tick
 
     loop {
@@ -116,7 +140,7 @@ pub async fn watch(
                                 continue;
                             }
                             let path_str = path.to_string_lossy().into_owned();
-                            pending.insert((path_str, kind), ());
+                            pending.insert((path_str, kind), Instant::now());
                         }
                     }
                     None => {
@@ -127,8 +151,8 @@ pub async fn watch(
             }
             _ = tick.tick() => {
                 if pending.is_empty() { continue; }
-                let drained: Vec<_> = pending.drain().collect();
-                for ((path, kind), _) in drained {
+                let drained = drain_quiet(&mut pending, Instant::now(), window);
+                for (path, kind) in drained {
                     let size_bytes = std::fs::metadata(&path).map(|m| m.len()).unwrap_or(0);
                     let evt = FileEvent {
                         ts: Utc::now(),
@@ -173,6 +197,28 @@ mod tests {
             &PathBuf::from("/var/.tmpXYZ/hello.txt"),
             &dot_root
         ));
+    }
+
+    #[test]
+    fn drain_quiet_waits_for_quiescence() {
+        let window = Duration::from_millis(200);
+        let t0 = Instant::now();
+        let key = ("a.txt".to_string(), FileEventType::Modify);
+        let mut pending = HashMap::new();
+        pending.insert(key.clone(), t0);
+
+        // Not yet quiet long enough.
+        assert!(drain_quiet(&mut pending, t0 + Duration::from_millis(199), window).is_empty());
+        assert_eq!(pending.len(), 1);
+
+        // A fresh event re-arms the window.
+        pending.insert(key.clone(), t0 + Duration::from_millis(150));
+        assert!(drain_quiet(&mut pending, t0 + Duration::from_millis(349), window).is_empty());
+
+        // Quiet for the full window: emitted exactly once, then gone.
+        let out = drain_quiet(&mut pending, t0 + Duration::from_millis(350), window);
+        assert_eq!(out, vec![key]);
+        assert!(pending.is_empty());
     }
 
     #[test]
