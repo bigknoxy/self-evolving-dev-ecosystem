@@ -328,7 +328,10 @@ impl KnowledgeStore {
         for entry in fs::read_dir(&self.data_dir)? {
             let entry = entry?;
             let fname = entry.file_name().to_string_lossy().into_owned();
-            if fname.starts_with(&safe_prefix) && fname.ends_with(".json") && !fname.ends_with(".tmp") {
+            if fname.starts_with(&safe_prefix)
+                && fname.ends_with(".json")
+                && !fname.ends_with(".tmp")
+            {
                 if let Some(rest) = fname.strip_prefix(&safe_prefix) {
                     let hash = rest.strip_suffix(".json").unwrap_or(rest).to_string();
                     if let Ok(content) = fs::read_to_string(entry.path()) {

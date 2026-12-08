@@ -58,13 +58,15 @@ mod tests {
     use std::io;
     use std::sync::{Arc, Mutex};
 
+    type Calls = Arc<Mutex<Vec<(String, Vec<String>)>>>;
+
     struct StubRunner {
         error: Option<ErrorKind>,
-        calls: Arc<Mutex<Vec<(String, Vec<String>)>>>,
+        calls: Calls,
     }
 
     impl StubRunner {
-        fn ok() -> (Self, Arc<Mutex<Vec<(String, Vec<String>)>>>) {
+        fn ok() -> (Self, Calls) {
             let calls = Arc::new(Mutex::new(vec![]));
             (
                 Self {
@@ -116,12 +118,7 @@ mod tests {
         // User-supplied `"` chars must be removed from title/body before being
         // passed to the subprocess (prevents injection in osascript -e string).
         let (runner, calls) = StubRunner::ok();
-        notify_with(
-            &runner,
-            "title with \"quotes\"",
-            "body with \"quotes\"",
-        )
-        .unwrap();
+        notify_with(&runner, "title with \"quotes\"", "body with \"quotes\"").unwrap();
         let locked = calls.lock().unwrap();
         let (_, args) = &locked[0];
         let joined = args.join(" ");

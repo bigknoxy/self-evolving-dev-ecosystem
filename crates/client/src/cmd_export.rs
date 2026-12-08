@@ -1,6 +1,8 @@
 use anyhow::{anyhow, Context, Result};
 use chrono::{DateTime, NaiveDate, Utc};
-use organism_knowledge::{AcceptedSuggestion, ErrorRecord, FeedbackRecord, KnowledgeStore, StyleProfile};
+use organism_knowledge::{
+    AcceptedSuggestion, ErrorRecord, FeedbackRecord, KnowledgeStore, StyleProfile,
+};
 use serde::{Deserialize, Serialize};
 use std::collections::HashSet;
 use std::fs;
@@ -120,16 +122,20 @@ pub fn cmd_export(args: &[String]) -> Result<()> {
         .filter(|fb| error_hashes_to_export.contains(&fb.error_hash))
         .collect();
 
-    let accepted_error_hashes: HashSet<String> =
-        feedback_for_exported.iter().map(|fb| fb.error_hash.clone()).collect();
+    let accepted_error_hashes: HashSet<String> = feedback_for_exported
+        .iter()
+        .map(|fb| fb.error_hash.clone())
+        .collect();
 
     let accepted_for_exported: Vec<AcceptedSuggestion> = all_accepted
         .into_iter()
         .filter(|a| accepted_error_hashes.contains(&a.error_hash))
         .collect();
 
-    let accepted_suggestion_hashes: HashSet<String> =
-        accepted_for_exported.iter().map(|a| a.suggestion_hash.clone()).collect();
+    let accepted_suggestion_hashes: HashSet<String> = accepted_for_exported
+        .iter()
+        .map(|a| a.suggestion_hash.clone())
+        .collect();
 
     let suggestions_for_exported: Vec<SuggestionExport> = all_suggestions
         .into_iter()
@@ -158,7 +164,11 @@ pub fn cmd_export(args: &[String]) -> Result<()> {
             suggestions: suggestions_for_exported.clone(),
             accepted: accepted_for_exported.clone(),
             feedback: feedback_for_exported.clone(),
-            style_profile: if include_style_profile { style_profile } else { None },
+            style_profile: if include_style_profile {
+                style_profile
+            } else {
+                None
+            },
         },
         counts: ExportCounts {
             errors: exported_errors.len(),
@@ -198,11 +208,11 @@ pub fn cmd_import(args: &[String]) -> Result<()> {
         }
     }
 
-    let json_content = fs::read_to_string(file_path)
-        .context(format!("Reading import file: {}", file_path))?;
+    let json_content =
+        fs::read_to_string(file_path).context(format!("Reading import file: {}", file_path))?;
 
-    let envelope: ExportEnvelope = serde_json::from_str(&json_content)
-        .context("Parsing import file as JSON")?;
+    let envelope: ExportEnvelope =
+        serde_json::from_str(&json_content).context("Parsing import file as JSON")?;
 
     if envelope.schema_v != 1 {
         return Err(anyhow!(
@@ -380,7 +390,11 @@ mod tests {
 
         let old_home = std::env::var("ORGANISM_HOME").ok();
         std::env::set_var("ORGANISM_HOME", tmp.path());
-        cmd_export(&["--out".to_string(), export_file.to_string_lossy().to_string()]).unwrap();
+        cmd_export(&[
+            "--out".to_string(),
+            export_file.to_string_lossy().to_string(),
+        ])
+        .unwrap();
         if let Some(h) = old_home {
             std::env::set_var("ORGANISM_HOME", h);
         } else {
@@ -422,7 +436,11 @@ mod tests {
 
         let old_home = std::env::var("ORGANISM_HOME").ok();
         std::env::set_var("ORGANISM_HOME", tmp_import.path());
-        cmd_export(&["--out".to_string(), export_file2.to_string_lossy().to_string()]).unwrap();
+        cmd_export(&[
+            "--out".to_string(),
+            export_file2.to_string_lossy().to_string(),
+        ])
+        .unwrap();
         if let Some(h) = old_home {
             std::env::set_var("ORGANISM_HOME", h);
         } else {
@@ -526,7 +544,11 @@ mod tests {
 
         let old_home = std::env::var("ORGANISM_HOME").ok();
         std::env::set_var("ORGANISM_HOME", tmp.path());
-        cmd_export(&["--out".to_string(), export_file.to_string_lossy().to_string()]).unwrap();
+        cmd_export(&[
+            "--out".to_string(),
+            export_file.to_string_lossy().to_string(),
+        ])
+        .unwrap();
         if let Some(h) = old_home {
             std::env::set_var("ORGANISM_HOME", h);
         } else {

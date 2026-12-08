@@ -426,7 +426,12 @@ mod tests {
 
     #[test]
     fn verdict_all_variants_roundtrip() {
-        for v in [Verdict::Accepted, Verdict::Rejected, Verdict::Ignored, Verdict::Applied] {
+        for v in [
+            Verdict::Accepted,
+            Verdict::Rejected,
+            Verdict::Ignored,
+            Verdict::Applied,
+        ] {
             let json = serde_json::to_string(&v).unwrap();
             let back: Verdict = serde_json::from_str(&json).unwrap();
             assert_eq!(v, back);

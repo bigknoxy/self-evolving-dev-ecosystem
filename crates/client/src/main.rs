@@ -620,7 +620,9 @@ fn print_gate_status(data_dir: &std::path::Path) {
     {
         Some(p) => p,
         None => {
-            println!("notification gates: (no data — run 'organism-cli feedback' to build profile)");
+            println!(
+                "notification gates: (no data — run 'organism-cli feedback' to build profile)"
+            );
             return;
         }
     };
@@ -1177,8 +1179,20 @@ mod tests {
 
         let dir = tempfile::tempdir().unwrap();
         let mut by_tool = HashMap::new();
-        by_tool.insert("rustc".to_string(), ToolStats { accepts: 8, rejects: 2 });
-        by_tool.insert("npm".to_string(), ToolStats { accepts: 3, rejects: 7 });
+        by_tool.insert(
+            "rustc".to_string(),
+            ToolStats {
+                accepts: 8,
+                rejects: 2,
+            },
+        );
+        by_tool.insert(
+            "npm".to_string(),
+            ToolStats {
+                accepts: 3,
+                rejects: 7,
+            },
+        );
         let profile = StyleProfile {
             schema_v: 1,
             generated_at: chrono::Utc::now(),
